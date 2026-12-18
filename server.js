@@ -8,6 +8,7 @@ const zlib = require('zlib');
 const { Store } = require('./lib/store');
 const forms = require('./lib/forms');
 const onionAuth = require('./lib/oidc');
+const { createMcp, ToolError } = require('./lib/mcp');
 
 const PORT = Number(process.env.PORT) || 3000;
 const HOST = process.env.HOST || '127.0.0.1';
@@ -105,7 +106,7 @@ function send(res, status, body, headers = {}) {
   res.end(payload);
 }
 
-function readJson(req, maxBody = MAX_BODY) {
+function readJson(req, maxBody = MAX_BODY, { allowArray = false } = {}) {
   return new Promise((resolve, reject) => {
     const type = req.headers['content-type'] || '';
     // Richiedere application/json impedisce i POST cross-site da form HTML (difesa CSRF insieme a SameSite).
@@ -127,7 +128,7 @@ function readJson(req, maxBody = MAX_BODY) {
       if (tooLarge) return reject(new HttpError(413, 'Richiesta troppo grande.'));
       try {
         const parsed = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}');
-        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error();
+        if (!parsed || typeof parsed !== 'object' || (Array.isArray(parsed) && !allowArray)) throw new Error();
         resolve(parsed);
       } catch {
         reject(new HttpError(400, 'JSON non valido.'));
@@ -509,9 +510,7 @@ route('GET', '/api/surveys', async (req, res) => {
   send(res, 200, { surveys: list });
 });
 
-route('POST', '/api/surveys', async (req, res) => {
-  const admin = await requireUser(req, 'admin');
-  const body = await readJson(req);
+function createSurvey(body, creator) {
   const title = str(body.title, 'domanda', { min: 3, max: 200 });
   const description = body.description === undefined || body.description === '' ? '' : str(body.description, 'dettagli', { min: 0, max: 1000 });
   const rawOptions = Array.isArray(body.options) && body.options.length ? body.options : ['Sì', 'No'];
@@ -523,12 +522,17 @@ route('POST', '/api/surveys', async (req, res) => {
     description,
     options: labels.map((label) => ({ id: id(), label })),
     status: 'open',
-    createdBy: admin.id,
+    createdBy: creator.id,
     createdAt: now(),
   };
-  db.surveys.push(survey);
-  store.save();
-  send(res, 201, { survey: surveyView(survey, admin) });
+  store.mutate(() => db.surveys.push(survey));
+  return survey;
+}
+
+route('POST', '/api/surveys', async (req, res) => {
+  const admin = await requireUser(req, 'admin');
+  const body = await readJson(req);
+  send(res, 201, { survey: surveyView(createSurvey(body, admin), admin) });
 });
 
 route('PATCH', '/api/surveys/:id', async (req, res, p) => {
@@ -692,15 +696,33 @@ route('PUT', '/api/forms/:key/response', async (req, res, p) => {
   send(res, created ? 201 : 200, { myResponse: { data: r.data, updatedAt: r.updatedAt } });
 });
 
-route('POST', '/api/forms', async (req, res) => {
-  await requireUser(req, 'admin');
-  const body = await readJson(req, MAX_FORM_BODY);
-  forms.validateModel(body.model);
-  const slug = forms.slugify(body.slug || body.model.title);
+function createForm(model, slugHint, creator) {
+  forms.validateModel(model);
+  const slug = forms.slugify(slugHint || model.title);
   if (db.forms.some((f) => f.slug === slug)) throw new HttpError(409, `Esiste già un modulo con l'indirizzo /s/${slug}.`);
-  const f = { id: id(), slug, title: forms.text(body.model.title).trim().slice(0, 200), model: body.model, status: 'open', createdAt: now(), updatedAt: now() };
+  const f = { id: id(), slug, title: forms.text(model.title).trim().slice(0, 200), model, status: 'open', createdBy: creator.id, createdAt: now(), updatedAt: now() };
   store.mutate(() => db.forms.push(f));
-  send(res, 201, { form: formSummary(f) });
+  return f;
+}
+
+function updateForm(f, { status, model }) {
+  if (status !== undefined && !['open', 'closed'].includes(status)) throw new HttpError(400, 'Stato non valido.');
+  if (model !== undefined) forms.validateModel(model);
+  store.mutate(() => {
+    if (status !== undefined) f.status = status;
+    if (model !== undefined) {
+      f.model = model;
+      f.title = forms.text(model.title).trim().slice(0, 200);
+    }
+    f.updatedAt = now();
+  });
+  return f;
+}
+
+route('POST', '/api/forms', async (req, res) => {
+  const admin = await requireUser(req, 'admin');
+  const body = await readJson(req, MAX_FORM_BODY);
+  send(res, 201, { form: formSummary(createForm(body.model, body.slug, admin)) });
 });
 
 route('PATCH', '/api/forms/:id', async (req, res, p) => {
@@ -708,17 +730,7 @@ route('PATCH', '/api/forms/:id', async (req, res, p) => {
   const body = await readJson(req, MAX_FORM_BODY);
   const f = db.forms.find((x) => x.id === p.id);
   if (!f) throw new HttpError(404, 'Modulo non trovato.');
-  if (body.status !== undefined && !['open', 'closed'].includes(body.status)) throw new HttpError(400, 'Stato non valido.');
-  if (body.model !== undefined) forms.validateModel(body.model);
-  store.mutate(() => {
-    if (body.status !== undefined) f.status = body.status;
-    if (body.model !== undefined) {
-      f.model = body.model;
-      f.title = forms.text(body.model.title).trim().slice(0, 200);
-    }
-    f.updatedAt = now();
-  });
-  send(res, 200, { form: formSummary(f) });
+  send(res, 200, { form: formSummary(updateForm(f, { status: body.status, model: body.model })) });
 });
 
 route('DELETE', '/api/forms/:id', async (req, res, p) => {
@@ -756,6 +768,237 @@ route('GET', '/api/forms/:id/export', async (req, res, p) => {
   });
   res.end(forms.toCsv(f.model, rows));
 });
+
+// ---------- agenti: chiavi API e server MCP ----------
+// Lo staff crea dalla dashboard chiavi personali per collegare un agente (Claude, ecc.) via MCP.
+// Nel db si salva solo l'hash SHA-256 della chiave. Ogni chiamata ricontrolla che il proprietario
+// sia ancora staff: con OnionRings attivo la sua email deve essere in STAFF_EMAILS.
+const MCP_LIMIT_PER_TOKEN = 120; // chiamate ogni 15 minuti
+const hashToken = (t) => crypto.createHash('sha256').update(t).digest('hex');
+if (!Array.isArray(db.apiTokens)) db.apiTokens = [];
+
+function isActiveStaff(user) {
+  return Boolean(user && user.role === 'admin' && (!onionAuth.enabled || (user.oidcSubject && onionAuth.isStaffEmail(user.email))));
+}
+
+function tokenView(t) {
+  const owner = db.users.find((u) => u.id === t.userId);
+  return { id: t.id, name: t.name, prefix: t.prefix, owner: owner ? owner.email : null, createdAt: t.createdAt, lastUsedAt: t.lastUsedAt || null };
+}
+
+route('GET', '/api/tokens', async (req, res) => {
+  await requireUser(req, 'admin');
+  send(res, 200, { tokens: db.apiTokens.map(tokenView), mcpUrl: `${PUBLIC_URL || siteOrigin(req)}/mcp` });
+});
+
+route('POST', '/api/tokens', async (req, res) => {
+  const admin = await requireUser(req, 'admin');
+  if (!isActiveStaff(admin)) throw new HttpError(403, 'Solo lo staff entrato con OnionRings può creare chiavi per gli agenti.');
+  const body = await readJson(req);
+  const name = str(body.name, 'nome', { min: 2, max: 60 });
+  if (db.apiTokens.filter((t) => t.userId === admin.id).length >= 20) throw new HttpError(409, 'Hai già 20 chiavi: revocane qualcuna.');
+  const secret = `orf_${crypto.randomBytes(32).toString('base64url')}`;
+  const t = { id: id(), name, prefix: secret.slice(0, 10), hash: hashToken(secret), userId: admin.id, createdAt: now() };
+  store.mutate(() => db.apiTokens.push(t));
+  // La chiave in chiaro si vede solo adesso.
+  send(res, 201, { token: tokenView(t), secret, mcpUrl: `${PUBLIC_URL || siteOrigin(req)}/mcp` });
+});
+
+route('DELETE', '/api/tokens/:id', async (req, res, p) => {
+  await requireUser(req, 'admin');
+  const idx = db.apiTokens.findIndex((t) => t.id === p.id);
+  if (idx < 0) throw new HttpError(404, 'Chiave non trovata.');
+  store.mutate(() => db.apiTokens.splice(idx, 1));
+  send(res, 200, { ok: true });
+});
+
+function mcpUser(req) {
+  const m = String(req.headers.authorization || '').match(/^Bearer\s+(\S+)$/i);
+  if (!m) return null;
+  const hash = hashToken(m[1]);
+  const t = db.apiTokens.find((x) => x.hash.length === hash.length && crypto.timingSafeEqual(Buffer.from(x.hash), Buffer.from(hash)));
+  if (!t) return null;
+  const user = db.users.find((u) => u.id === t.userId);
+  if (!isActiveStaff(user)) return null;
+  return { user, token: t };
+}
+
+const toolErr = (msg) => new ToolError(msg);
+const formLink = (f) => `${PUBLIC_URL}/s/${f.slug}`;
+const findFormOrFail = (slug) => {
+  const f = db.forms.find((x) => x.slug === slug || x.id === slug);
+  if (!f) throw toolErr(`Nessun modulo con indirizzo "${slug}". Usa list_forms per vedere quelli esistenti.`);
+  return f;
+};
+// Gli errori di validazione del server diventano errori leggibili dall'agente.
+const asTool = (fn) => async (args, ctx) => {
+  try {
+    return await fn(args, ctx);
+  } catch (err) {
+    if (err instanceof HttpError || err instanceof forms.FormError) throw toolErr(err.message);
+    throw err;
+  }
+};
+
+const SURVEYJS_HELP = 'Modello JSON SurveyJS: { "title": "...", "description": "...", "pages": [{ "elements": [ ... ] }] } oppure { "title": "...", "elements": [ ... ] }. '
+  + 'Tipi di domanda ammessi: text, comment (testo lungo), radiogroup (scelta singola), dropdown, checkbox (scelta multipla), rating (scala, es. rateCount 5 con minRateDescription/maxRateDescription), boolean (sì/no), e panel per raggruppare. '
+  + 'Ogni domanda ha "name" univoco (lettere, numeri e _), "title" e facoltativo "isRequired": true. Le scelte vanno in "choices": stringhe o { "value": "...", "text": "..." } (da 2 a 60). '
+  + 'Consigli: "locale": "it", "showQuestionNumbers": "on", "completeText": "Invia le risposte"; per i rating "displayMode": "buttons".';
+
+const mcp = createMcp([
+  {
+    name: 'list_forms',
+    title: 'Elenca i moduli',
+    description: 'Elenca i moduli a più domande (SurveyJS) con stato, numero di risposte e link pubblico.',
+    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+    annotations: { readOnlyHint: true },
+    handler: asTool(async () => ({ forms: db.forms.map((f) => ({ ...formSummary(f), link: formLink(f) })) })),
+  },
+  {
+    name: 'get_form',
+    title: 'Leggi un modulo',
+    description: 'Restituisce il modello JSON SurveyJS di un modulo, per leggerlo o modificarlo con update_form.',
+    inputSchema: { type: 'object', properties: { slug: { type: 'string', description: 'Indirizzo del modulo (la parte dopo /s/)' } }, required: ['slug'], additionalProperties: false },
+    annotations: { readOnlyHint: true },
+    handler: asTool(async ({ slug }) => {
+      const f = findFormOrFail(String(slug || ''));
+      return { form: { ...formSummary(f), link: formLink(f), model: f.model } };
+    }),
+  },
+  {
+    name: 'create_form',
+    title: 'Crea un modulo',
+    description: `Pubblica un nuovo modulo a più domande, aperto subito, e restituisce il link da mandare agli studenti. ${SURVEYJS_HELP}`,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        model: { type: 'object', description: 'Modello JSON SurveyJS del modulo' },
+        slug: { type: 'string', description: 'Indirizzo facoltativo (es. "mensa-2027"); se manca si ricava dal titolo' },
+      },
+      required: ['model'],
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
+    handler: asTool(async ({ model, slug }, { user }) => {
+      const f = createForm(model, typeof slug === 'string' ? slug : undefined, user);
+      return { form: { ...formSummary(f), link: formLink(f) } };
+    }),
+  },
+  {
+    name: 'update_form',
+    title: 'Modifica un modulo',
+    description: `Sostituisce il modello di un modulo esistente (le risposte già date restano). ${SURVEYJS_HELP}`,
+    inputSchema: {
+      type: 'object',
+      properties: { slug: { type: 'string' }, model: { type: 'object', description: 'Nuovo modello JSON SurveyJS completo' } },
+      required: ['slug', 'model'],
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true },
+    handler: asTool(async ({ slug, model }) => {
+      const f = updateForm(findFormOrFail(String(slug || '')), { model });
+      return { form: { ...formSummary(f), link: formLink(f) } };
+    }),
+  },
+  {
+    name: 'set_form_status',
+    title: 'Apri o chiudi un modulo',
+    description: 'Apre ("open") o chiude ("closed") un modulo. Un modulo chiuso non accetta nuove risposte.',
+    inputSchema: {
+      type: 'object',
+      properties: { slug: { type: 'string' }, status: { type: 'string', enum: ['open', 'closed'] } },
+      required: ['slug', 'status'],
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+    handler: asTool(async ({ slug, status }) => {
+      const f = updateForm(findFormOrFail(String(slug || '')), { status });
+      return { form: { ...formSummary(f), link: formLink(f) } };
+    }),
+  },
+  {
+    name: 'get_form_results',
+    title: 'Risultati di un modulo',
+    description: 'Riepilogo delle risposte di un modulo: conteggi per ogni scelta, media delle scale, testi delle risposte aperte. Non include le email degli studenti.',
+    inputSchema: { type: 'object', properties: { slug: { type: 'string' } }, required: ['slug'], additionalProperties: false },
+    annotations: { readOnlyHint: true },
+    handler: asTool(async ({ slug }) => {
+      const f = findFormOrFail(String(slug || ''));
+      const responses = db.formResponses.filter((r) => r.formId === f.id);
+      return { form: { ...formSummary(f), link: formLink(f) }, results: forms.summarize(f.model, responses) };
+    }),
+  },
+  {
+    name: 'list_polls',
+    title: 'Elenca i sondaggi rapidi',
+    description: 'Elenca i sondaggi rapidi (una domanda) con stato e voti per opzione.',
+    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+    annotations: { readOnlyHint: true },
+    handler: asTool(async (args, { user }) => ({ polls: db.surveys.map((x) => surveyView(x, user)) })),
+  },
+  {
+    name: 'create_poll',
+    title: 'Crea un sondaggio rapido',
+    description: 'Pubblica un sondaggio rapido a una domanda, visibile agli studenti nella loro area. Senza "options" le risposte sono Sì e No.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        question: { type: 'string', description: 'La domanda, es. "Ti piace la nuova feature del lunedì?"' },
+        description: { type: 'string', description: 'Contesto facoltativo' },
+        options: { type: 'array', items: { type: 'string' }, minItems: 2, maxItems: 10, description: 'Risposte possibili (facoltative)' },
+      },
+      required: ['question'],
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
+    handler: asTool(async ({ question, description, options }, { user }) => ({
+      poll: surveyView(createSurvey({ title: question, description, options }, user), user),
+    })),
+  },
+  {
+    name: 'set_poll_status',
+    title: 'Apri o chiudi un sondaggio rapido',
+    description: 'Chiude ("closed") o riapre ("open") un sondaggio rapido; serve l\'id da list_polls.',
+    inputSchema: {
+      type: 'object',
+      properties: { id: { type: 'string' }, status: { type: 'string', enum: ['open', 'closed'] } },
+      required: ['id', 'status'],
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+    handler: asTool(async ({ id: pollId, status }, { user }) => {
+      const x = db.surveys.find((y) => y.id === pollId);
+      if (!x) throw toolErr('Sondaggio non trovato: usa list_polls per gli id.');
+      if (!['open', 'closed'].includes(status)) throw toolErr('Stato non valido: usa "open" o "closed".');
+      store.mutate(() => { x.status = status; });
+      return { poll: surveyView(x, user) };
+    }),
+  },
+]);
+
+async function handleMcp(req, res) {
+  const allowedOrigin = PUBLIC_URL ? new URL(PUBLIC_URL).origin : null;
+  // Protezione da DNS rebinding: richieste da pagine web di altri siti rifiutate.
+  if (req.headers.origin && req.headers.origin !== allowedOrigin) return send(res, 403, { error: 'Origine non ammessa.' });
+  if (req.method !== 'POST') return send(res, 405, { error: 'Usa POST (MCP Streamable HTTP, senza stream).' }, { Allow: 'POST' });
+  const auth = mcpUser(req);
+  if (!auth) {
+    return send(res, 401, { error: 'Serve una chiave valida dello staff: Authorization: Bearer orf_...' }, { 'WWW-Authenticate': 'Bearer realm="onionrings-form"' });
+  }
+  const key = `mcp:${auth.token.id}`;
+  if (bucket(key).count >= MCP_LIMIT_PER_TOKEN) throw tooMany();
+  hit(key);
+  const body = await readJson(req, MAX_FORM_BODY, { allowArray: true });
+  if (!auth.token.lastUsedAt || Date.now() - Date.parse(auth.token.lastUsedAt) > 60 * 1000) {
+    store.mutate(() => { auth.token.lastUsedAt = now(); });
+  }
+  const out = await mcp.handle(body, { user: auth.user, token: auth.token });
+  if (!out) {
+    res.writeHead(202, { 'Cache-Control': 'no-store' });
+    return res.end();
+  }
+  send(res, 200, out);
+}
 
 // ---------- file statici ----------
 const MIME = {
@@ -926,6 +1169,7 @@ const server = http.createServer(async (req, res) => {
   if (pathname.includes('\0')) return send(res, 400, { error: 'URL non valido.' });
   try {
     if (pathname === '/health') return send(res, 200, { ok: true });
+    if (pathname === '/mcp') return await handleMcp(req, res);
     if (!pathname.startsWith('/api/')) {
       if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, { error: 'Metodo non consentito.' });
       const search = new URL(req.url, 'http://x').search;

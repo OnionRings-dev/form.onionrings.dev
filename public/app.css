@@ -378,3 +378,7 @@ textarea.code { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-siz
   text-underline-offset: 4px; text-decoration-color: var(--crust);
 }
 .link-inline:hover { text-decoration-color: var(--ink); }
+.row.spread { justify-content: space-between; }
+.code-block { margin: 0; padding: 14px 16px; border-radius: 16px; background: var(--dark); color: var(--on-dark); font: .8125rem/1.5 ui-monospace, "SF Mono", Menlo, monospace; white-space: pre-wrap; word-break: break-all; }
+.staff-warn { padding: 12px 16px; border-radius: 14px; background: var(--warn-soft); font-weight: 600; }
+.code-block + * { margin-top: 0; }

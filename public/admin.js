@@ -321,7 +321,85 @@
     }
   });
 
-  const loaders = { feedback: loadFeedback, surveys: loadSurveys, forms: loadForms };
+  // ---------- agenti (chiavi MCP) ----------
+  let mcpUrl = `${location.origin}/mcp`;
+  async function loadTokens() {
+    const box = document.getElementById('token-list');
+    let tokens;
+    try {
+      ({ tokens, mcpUrl } = await api('GET', '/api/tokens'));
+    } catch (err) {
+      box.replaceChildren(errorState(`Impossibile caricare le chiavi. ${err.message}`, loadTokens));
+      return;
+    }
+    box.replaceChildren(...(tokens.length ? tokens.map(tokenCard) : [emptyState('Nessuna chiave', 'Crea una chiave per collegare il tuo agente.')]));
+  }
+
+  function tokenCard(t) {
+    const revoke = el('button', { type: 'button', class: 'danger' }, 'Revoca');
+    revoke.addEventListener('click', async () => {
+      if (!confirm(`Revocare la chiave "${t.name}"? L'agente che la usa perderà subito l'accesso.`)) return;
+      revoke.disabled = true;
+      try {
+        await api('DELETE', `/api/tokens/${t.id}`);
+        toast('Chiave revocata');
+        await loadTokens();
+      } catch (err) {
+        toast(err.message);
+        revoke.disabled = false;
+      }
+    });
+    return el('article', { class: 'card' },
+      el('div', { class: 'card__head' }, el('h3', {}, t.name), revoke),
+      el('p', { class: 'meta' },
+        el('span', {}, `${t.prefix}…`),
+        el('span', {}, t.owner || 'utente rimosso'),
+        el('span', {}, `creata il ${fmtDate(t.createdAt)}`),
+        el('span', {}, t.lastUsedAt ? `usata il ${fmtDate(t.lastUsedAt)}` : 'mai usata')));
+  }
+
+  function copyBlock(label, text) {
+    const copy = el('button', { type: 'button' }, 'Copia');
+    copy.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(text);
+        toast('Copiato');
+      } catch {
+        toast('Copia non riuscita: seleziona il testo a mano');
+      }
+    });
+    return el('div', { class: 'stack' },
+      el('div', { class: 'row spread' }, el('strong', {}, label), copy),
+      el('pre', { class: 'code-block' }, text));
+  }
+
+  const tokenForm = document.getElementById('token-form');
+  const tokenError = document.getElementById('token-error');
+  tokenForm.addEventListener('input', () => { tokenError.textContent = ''; });
+  tokenForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = tokenForm.querySelector('button[type="submit"]');
+    btn.disabled = true;
+    try {
+      const out = await api('POST', '/api/tokens', { name: new FormData(tokenForm).get('name') });
+      tokenForm.querySelector('input[name="name"]').value = '';
+      const created = document.getElementById('token-created');
+      const header = `Authorization: Bearer ${out.secret}`;
+      created.replaceChildren(
+        el('p', { class: 'staff-warn' }, 'Copia la chiave adesso: non la potrai più rivedere.'),
+        copyBlock('Chiave', out.secret),
+        copyBlock('Claude Code', `claude mcp add --transport http onionrings-form ${out.mcpUrl} --header "${header}"`),
+        copyBlock('Altri client MCP (JSON)', JSON.stringify({ mcpServers: { 'onionrings-form': { type: 'http', url: out.mcpUrl, headers: { Authorization: `Bearer ${out.secret}` } } } }, null, 2)));
+      created.classList.remove('hidden');
+      await loadTokens();
+    } catch (err) {
+      tokenError.textContent = err.message;
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  const loaders = { feedback: loadFeedback, surveys: loadSurveys, forms: loadForms, agents: loadTokens };
   document.addEventListener('tabchange', (e) => (loaders[e.detail] || loadFeedback)());
-  await Promise.all([loadFeedback(), loadSurveys(), loadForms()]);
+  await Promise.all([loadFeedback(), loadSurveys(), loadForms(), loadTokens()]);
 })();

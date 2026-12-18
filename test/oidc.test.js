@@ -12,6 +12,13 @@ process.env.PUBLIC_URL = 'https://form.example.org';
 process.env.ONIONRINGS_CLIENT_ID = 'client-di-prova';
 process.env.ONIONRINGS_CLIENT_SECRET = 'secret-di-prova';
 process.env.STAFF_EMAILS = 'staff@example.org';
+// Un vecchio admin con password e una sua chiave MCP: con OnionRings attivo non devono valere.
+const crypto = require('crypto');
+const oldSecret = 'orf_vecchia-chiave-di-prova';
+fs.writeFileSync(process.env.DATA_FILE, JSON.stringify({
+  users: [{ id: 'u1', role: 'admin', email: 'staff@example.org', name: 'Vecchio admin', password: 'x:y', createdAt: new Date().toISOString() }],
+  apiTokens: [{ id: 't1', name: 'vecchia', prefix: 'orf_vecchi', hash: crypto.createHash('sha256').update(oldSecret).digest('hex'), userId: 'u1', createdAt: new Date().toISOString() }],
+}));
 const { server } = require('../server');
 
 let base;
@@ -28,9 +35,15 @@ test('staff solo tramite OnionRings', async () => {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: 'admin@unimi.it', password: 'x' }),
   });
   assert.equal(login.status, 410);
-  // nessun admin con password creato all'avvio
+  // nessun nuovo admin con password creato all'avvio
   const db = JSON.parse(fs.readFileSync(process.env.DATA_FILE, 'utf8'));
-  assert.equal(db.users.filter((u) => u.role === 'admin').length, 0);
+  assert.equal(db.users.filter((u) => u.role === 'admin').length, 1);
+  // la chiave MCP di un admin non entrato con OnionRings è rifiutata
+  const mcp = await fetch(`${base}/mcp`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${oldSecret}` },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'ping' }),
+  });
+  assert.equal(mcp.status, 401);
   // il modulo resta pubblico
   assert.equal((await fetch(`${base}/s/immatricolazione`)).status, 200);
 });

@@ -178,3 +178,70 @@ test('login diretto non configurato: torna alla home con un messaggio', async ()
   assert.equal(res.headers.get('location'), '/?staff=non_disponibile');
   assert.equal((await fetch(`${base}/admin`, { redirect: 'manual' })).status, 200);
 });
+
+test('MCP per agenti: solo con chiave dello staff', async () => {
+  const admin = client();
+  assert.equal((await admin('POST', '/api/login', { email: 'admin@test.it', password: 'adminpass123' })).status, 200);
+  const student = client();
+  await student('POST', '/api/enter', { email: 'luca.neri@studenti.unimi.it' });
+  assert.equal((await student('POST', '/api/tokens', { name: 'furbo' })).status, 403);
+
+  const created = await admin('POST', '/api/tokens', { name: 'Claude di prova' });
+  assert.equal(created.status, 201);
+  const { secret } = created.data;
+  assert.match(secret, /^orf_/);
+  assert.equal(created.data.mcpUrl, 'https://form.example.org/mcp');
+  assert.ok(!JSON.stringify((await admin('GET', '/api/tokens')).data).includes(secret)); // mai più mostrata
+
+  const rpc = async (body, { token = secret, origin } = {}) => {
+    const res = await fetch(`${base}/mcp`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json', Accept: 'application/json, text/event-stream',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(origin ? { Origin: origin } : {}),
+      },
+      body: JSON.stringify(body),
+    });
+    return { status: res.status, data: res.status === 202 ? null : await res.json() };
+  };
+  const call = (name, args, id = 9) => rpc({ jsonrpc: '2.0', id, method: 'tools/call', params: { name, arguments: args } });
+
+  assert.equal((await rpc({ jsonrpc: '2.0', id: 1, method: 'ping' }, { token: null })).status, 401);
+  assert.equal((await rpc({ jsonrpc: '2.0', id: 1, method: 'ping' }, { token: 'orf_sbagliata' })).status, 401);
+  assert.equal((await rpc({ jsonrpc: '2.0', id: 1, method: 'ping' }, { origin: 'https://evil.example' })).status, 403);
+  assert.equal((await fetch(`${base}/mcp`, { headers: { Authorization: `Bearer ${secret}` } })).status, 405);
+
+  const init = await rpc({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 't', version: '1' } } });
+  assert.equal(init.data.result.protocolVersion, '2025-06-18');
+  assert.ok(init.data.result.capabilities.tools);
+  assert.equal((await rpc({ jsonrpc: '2.0', method: 'notifications/initialized' })).status, 202);
+  const list = await rpc({ jsonrpc: '2.0', id: 2, method: 'tools/list' });
+  const names = list.data.result.tools.map((t) => t.name);
+  for (const n of ['list_forms', 'create_form', 'get_form_results', 'create_poll']) assert.ok(names.includes(n), n);
+
+  const model = { title: 'Biblioteca serale', elements: [{ type: 'rating', name: 'utile', title: 'Ti sarebbe utile?', isRequired: true }] };
+  const made = await call('create_form', { model, slug: 'biblioteca-serale' });
+  assert.equal(made.data.result.isError, undefined);
+  assert.equal(made.data.result.structuredContent.form.link, 'https://form.example.org/s/biblioteca-serale');
+  const dup = await call('create_form', { model, slug: 'biblioteca-serale' });
+  assert.equal(dup.data.result.isError, true);
+  const bad = await call('create_form', { model: { title: 'x', elements: [{ type: 'file', name: 'f' }] } });
+  assert.equal(bad.data.result.isError, true);
+  assert.match(bad.data.result.content[0].text, /non supportato/);
+
+  assert.equal((await student('PUT', '/api/forms/biblioteca-serale/response', { data: { utile: 5 } })).status, 201);
+  const results = await call('get_form_results', { slug: 'biblioteca-serale' });
+  assert.equal(results.data.result.structuredContent.results[0].average, 5);
+  assert.ok(!JSON.stringify(results.data).includes('luca.neri')); // niente email degli studenti
+
+  const poll = await call('create_poll', { question: 'Aula studio aperta di sabato?' });
+  assert.deepEqual(poll.data.result.structuredContent.poll.options.map((o) => o.label), ['Sì', 'No']);
+  assert.equal((await call('set_form_status', { slug: 'biblioteca-serale', status: 'closed' })).data.result.structuredContent.form.status, 'closed');
+  assert.equal((await call('nope', {})).data.error.code, -32602);
+
+  // revoca: la chiave smette subito di funzionare
+  const tokens = (await admin('GET', '/api/tokens')).data.tokens;
+  assert.ok(tokens[0].lastUsedAt);
+  assert.equal((await admin('DELETE', `/api/tokens/${tokens[0].id}`)).status, 200);
+  assert.equal((await rpc({ jsonrpc: '2.0', id: 1, method: 'ping' })).status, 401);
+});

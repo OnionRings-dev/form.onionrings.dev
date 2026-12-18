@@ -64,6 +64,7 @@
       <button class="tab" role="tab" data-tab="feedback">Segnalazioni <span class="count hidden" id="new-count"></span></button>
       <button class="tab" role="tab" data-tab="surveys">Sondaggi</button>
       <button class="tab" role="tab" data-tab="forms">Moduli</button>
+      <button class="tab" role="tab" data-tab="agents">Agenti</button>
     </nav>
 
     <section id="panel-feedback" class="stack" role="tabpanel">
@@ -121,6 +122,28 @@
           <div class="row"><button class="primary" type="submit">Pubblica il modulo</button></div>
         </form>
       </details>
+    </section>
+    <section id="panel-agents" class="hidden stack" role="tabpanel">
+      <div class="section-head">
+        <h2>Agenti</h2>
+        <p class="muted small">Collega un agente (Claude, ChatGPT…) via MCP: potrà creare moduli e sondaggi e leggerne i risultati al posto tuo.</p>
+      </div>
+      <div class="grid form-split">
+        <form id="token-form" class="card stack" novalidate>
+          <h3>Nuova chiave</h3>
+          <p class="muted small">La chiave è personale e vale finché la tua email resta tra quelle dello staff. La vedi una volta sola: copiala subito.</p>
+          <label>Nome <span class="field-hint">Per riconoscerla, es. "Claude sul Mac"</span>
+            <input type="text" name="name" required minlength="2" maxlength="60" placeholder="es. Claude Code">
+          </label>
+          <p class="error" id="token-error" role="alert"></p>
+          <div class="row"><button class="primary" type="submit">Crea la chiave</button></div>
+          <div id="token-created" class="stack hidden"></div>
+        </form>
+        <div class="stack">
+          <div class="section-head"><h3>Chiavi attive</h3></div>
+          <div id="token-list" class="stack"></div>
+        </div>
+      </div>
     </section>
   </main>
   <script src="/common.js"></script>

@@ -46,6 +46,19 @@ Da registrare nei Services di OnionRings (sostituisci l'origine con `PUBLIC_URL`
 
 I feedback anonimi non salvano l'id dello studente: nel db c'è solo un HMAC derivato da `ANON_SECRET`, che serve allo studente per ritrovare i propri feedback. Tieni la chiave fuori dai backup del db se vuoi che l'anonimato regga anche verso chi ha accesso ai file.
 
+## Agenti (MCP)
+
+Il sito espone un server [MCP](https://modelcontextprotocol.io) su `/mcp` (Streamable HTTP) per far creare moduli e sondaggi a un agente.
+Le chiavi si creano nella dashboard staff, scheda **Agenti**: sono personali, si vedono una volta sola e si revocano da lì.
+Con OnionRings attivo valgono solo se il proprietario è entrato con OnionRings e la sua email è ancora in `STAFF_EMAILS`.
+
+```bash
+claude mcp add --transport http onionrings-form https://form.onionrings.dev/mcp --header "Authorization: Bearer orf_..."
+```
+
+Strumenti: `list_forms`, `get_form`, `create_form`, `update_form`, `set_form_status`, `get_form_results` (senza email degli studenti),
+`list_polls`, `create_poll`, `set_poll_status`. Nessuno strumento elimina dati.
+
 ## Deploy
 
 Per Dokploy (Docker Compose) segui [infra/README.md](infra/README.md).
