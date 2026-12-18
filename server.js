@@ -259,7 +259,8 @@ function feedbackView(f, forAdmin) {
 
 // ---------- seed admin ----------
 function seedAdmin() {
-  if (db.users.some((u) => u.role === 'admin')) return;
+  // Con OnionRings lo staff entra dal provider: nessun account con password da creare.
+  if (onionAuth.enabled || db.users.some((u) => u.role === 'admin')) return;
   const email = (process.env.ADMIN_EMAIL || 'admin@unimi.it').toLowerCase();
   let password = process.env.ADMIN_PASSWORD;
   if (!password) {
@@ -901,6 +902,7 @@ const server = http.createServer(async (req, res) => {
   }
   if (pathname.includes('\0')) return send(res, 400, { error: 'URL non valido.' });
   try {
+    if (pathname === '/health') return send(res, 200, { ok: true });
     if (!pathname.startsWith('/api/')) {
       if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, { error: 'Metodo non consentito.' });
       const search = new URL(req.url, 'http://x').search;

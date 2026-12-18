@@ -46,6 +46,10 @@ Da registrare nei Services di OnionRings (sostituisci l'origine con `PUBLIC_URL`
 
 I feedback anonimi non salvano l'id dello studente: nel db c'è solo un HMAC derivato da `ANON_SECRET`, che serve allo studente per ritrovare i propri feedback. Tieni la chiave fuori dai backup del db se vuoi che l'anonimato regga anche verso chi ha accesso ai file.
 
+## Deploy
+
+Per Dokploy (Docker Compose) segui [infra/README.md](infra/README.md).
+
 ## Test
 
 ```bash
