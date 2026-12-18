@@ -1,0 +1,83 @@
+{
+  "title": "Immatricolazione in UNIMI",
+  "description": "Com'è andata l'immatricolazione? Vogliamo capire se usare una mail temporanea è stato semplice, o se avresti preferito partire dalla tua email personale e passare in automatico a quella istituzionale Outlook. Bastano due minuti.",
+  "locale": "it",
+  "showQuestionNumbers": "on",
+  "questionErrorLocation": "bottom",
+  "completeText": "Invia le risposte",
+  "pages": [
+    {
+      "name": "immatricolazione",
+      "elements": [
+        {
+          "type": "dropdown",
+          "name": "anno_immatricolazione",
+          "title": "Anno di immatricolazione?",
+          "isRequired": true,
+          "placeholder": "Scegli l'anno accademico",
+          "choices": ["2026/27", "2025/26", "2024/25", "2023/24", "2022/23", "2021/22", "2020/21", { "value": "prima", "text": "Prima del 2020/21" }]
+        },
+        {
+          "type": "radiogroup",
+          "name": "anno_corso",
+          "title": "Anno di corso attuale?",
+          "description": "Conta dall'inizio del corso che frequenti adesso: triennale, magistrale o a ciclo unico.",
+          "isRequired": true,
+          "colCount": 4,
+          "choices": [
+            { "value": "1", "text": "1° anno" },
+            { "value": "2", "text": "2° anno" },
+            { "value": "3", "text": "3° anno" },
+            { "value": "4", "text": "4° anno" },
+            { "value": "5", "text": "5° anno" },
+            { "value": "6", "text": "6° anno" },
+            { "value": "fuori_corso", "text": "Fuori corso" }
+          ]
+        },
+        {
+          "type": "rating",
+          "name": "esperienza_immatricolazione",
+          "title": "Come hai trovato il sistema di immatricolazione?",
+          "isRequired": true,
+          "rateCount": 5,
+          "displayMode": "buttons",
+          "rateDescriptionLocation": "bottom",
+          "minRateDescription": "Molto difficile",
+          "maxRateDescription": "Molto semplice"
+        },
+        {
+          "type": "radiogroup",
+          "name": "mail_temporanea_semplice",
+          "title": "Ti è sembrato semplice utilizzare una mail temporanea?",
+          "isRequired": true,
+          "choices": [
+            { "value": "si", "text": "Sì, nessun problema" },
+            { "value": "abbastanza", "text": "Abbastanza" },
+            { "value": "poco", "text": "Poco, ho avuto qualche difficoltà" },
+            { "value": "no", "text": "No, è stato complicato" }
+          ]
+        },
+        {
+          "type": "radiogroup",
+          "name": "preferenza_email_personale",
+          "title": "Preferiresti utilizzare una tua email personale (Google, Outlook) per fare l'onboarding e poi usare quella dell'università?",
+          "description": "Il passaggio all'email istituzionale Outlook avverrebbe in automatico.",
+          "isRequired": true,
+          "choices": [
+            { "value": "personale", "text": "Sì, preferirei partire dalla mia email personale" },
+            { "value": "temporanea", "text": "No, la mail temporanea va bene" },
+            { "value": "indifferente", "text": "Mi è indifferente" }
+          ]
+        },
+        {
+          "type": "comment",
+          "name": "commento",
+          "title": "Vuoi raccontarci qualcosa in più?",
+          "description": "Facoltativo.",
+          "maxLength": 1000,
+          "placeholder": "Cosa ti ha bloccato, cosa ha funzionato bene, cosa cambieresti…"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>%TITLE%</title>
+  <meta name="theme-color" content="#fdfaf3" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#2a1a10" media="(prefers-color-scheme: dark)">
+  <meta name="description" content="%DESCRIPTION%">
+  <link rel="canonical" href="%URL%">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="OnionRings x UNIMI">
+  <meta property="og:locale" content="it_IT">
+  <meta property="og:title" content="%TITLE%">
+  <meta property="og:description" content="%DESCRIPTION%">
+  <meta property="og:url" content="%URL%">
+  <meta property="og:image" content="%IMAGE%">
+  <meta property="og:image:secure_url" content="%IMAGE%">
+  <meta property="og:image:type" content="image/png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="%IMAGE_ALT%">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="%TITLE%">
+  <meta name="twitter:description" content="%DESCRIPTION%">
+  <meta name="twitter:image" content="%IMAGE%">
+  <link rel="icon" href="/favicon.ico" sizes="32x32">
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="manifest" href="/site.webmanifest">
+  <link rel="preload" href="/fonts/bricolage-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/app.css">
+</head>
+<body>
+  <main class="enter" id="main">
+    <div data-enter>
+      <div class="enter__brand">
+        <img src="/brand/favicon.svg" alt="" width="34" height="34">
+        <span class="wordmark__name">onionrings</span>
+        <span class="wordmark__tag">× UNIMI</span>
+      </div>
+
+      <h1 class="enter__title">Dicci<br>la <em>tua.</em></h1>
+      <p class="enter__lead">Vota i sondaggi della Statale e segnalaci cosa non va. Ti basta la tua email.</p>
+
+      <form id="enter-form" class="stack" novalidate>
+        <label for="enter-email">La tua email</label>
+        <div class="enter__field">
+          <input id="enter-email" type="email" name="email" autocomplete="email" inputmode="email" placeholder="nome.cognome@studenti.unimi.it" required>
+          <button class="primary" type="submit">Entra
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+          </button>
+        </div>
+        <p class="error" id="enter-error" role="alert"></p>
+        <p class="small muted">Sei dello staff? <button type="button" class="link" id="to-staff">Accesso staff</button></p>
+      </form>
+
+      <form id="login-form" class="stack hidden" novalidate>
+        <h2>Accesso staff</h2>
+        <div class="stack hidden" id="staff-onion">
+          <p class="muted">Entra con il tuo account OnionRings. Possono entrare solo gli account abilitati dallo staff.</p>
+        </div>
+        <div class="stack" id="staff-password">
+          <label>Email <input type="email" name="email" autocomplete="username" required></label>
+          <label>Password <input type="password" name="password" autocomplete="current-password" required></label>
+        </div>
+        <p class="error" id="login-error" role="alert"></p>
+        <div class="row">
+          <button class="dark" type="submit" id="login-submit">Accedi alla dashboard</button>
+          <button type="button" class="link" id="to-enter">Torna all'ingresso studenti</button>
+        </div>
+      </form>
+    </div>
+
+    <div class="enter__art" data-enter>
+      <img class="mascot-bob" src="/brand/mascotte-bg.svg" alt="La mascotte di OnionRings, un anello di cipolla con il cappello da chef" width="440" height="440">
+    </div>
+  </main>
+  <div class="toast" role="status" aria-live="polite"></div>
+  <script src="/common.js"></script>
+  <script src="/auth.js"></script>
+</body>
+</html>

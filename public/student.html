@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>La tua area · OnionRings x UNIMI</title>
+  <meta name="theme-color" content="#fdfaf3" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#2a1a10" media="(prefers-color-scheme: dark)">
+  <meta name="robots" content="noindex">
+  <meta name="description" content="%DESCRIPTION%">
+  <link rel="canonical" href="%URL%">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="OnionRings x UNIMI">
+  <meta property="og:locale" content="it_IT">
+  <meta property="og:title" content="%TITLE%">
+  <meta property="og:description" content="%DESCRIPTION%">
+  <meta property="og:url" content="%URL%">
+  <meta property="og:image" content="%IMAGE%">
+  <meta property="og:image:secure_url" content="%IMAGE%">
+  <meta property="og:image:type" content="image/png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="%IMAGE_ALT%">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="%TITLE%">
+  <meta name="twitter:description" content="%DESCRIPTION%">
+  <meta name="twitter:image" content="%IMAGE%">
+  <link rel="icon" href="/favicon.ico" sizes="32x32">
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="manifest" href="/site.webmanifest">
+  <link rel="preload" href="/fonts/bricolage-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/app.css">
+</head>
+<body>
+  <a class="skip" href="#main">Vai al contenuto</a>
+  <header class="topbar">
+    <div class="topbar__inner">
+      <a class="wordmark" href="/studente">
+        <img src="/brand/favicon.svg" alt="" width="34" height="34">
+        <span class="wordmark__name">onionrings</span>
+        <span class="wordmark__tag">× UNIMI</span>
+      </a>
+      <div class="spacer"></div>
+      <div class="who">
+        <span class="avatar" id="avatar" aria-hidden="true"></span>
+        <span id="user-name"></span>
+      </div>
+      <button type="button" id="logout">Esci</button>
+    </div>
+  </header>
+
+  <main class="container" id="main">
+    <section class="hero" data-enter>
+      <div>
+        <h1 class="hero__title" id="hello">Ciao.</h1>
+        <p class="hero__lead">Qui voti le idee nuove e ci dici cosa non funziona. Leggiamo tutto.</p>
+      </div>
+      <img class="hero__mascot mascot-bob" src="/brand/mascotte-bg.svg" alt="" width="210" height="210">
+    </section>
+
+    <nav class="tabs" role="tablist" aria-label="Sezioni">
+      <button class="tab" role="tab" data-tab="surveys">Sondaggi <span class="count hidden" id="open-count"></span></button>
+      <button class="tab" role="tab" data-tab="feedback">Segnala un problema</button>
+    </nav>
+
+    <section id="panel-surveys" role="tabpanel">
+      <div class="section-head">
+        <h2>Sondaggi aperti</h2>
+        <p class="muted small">Puoi cambiare risposta finché il sondaggio resta aperto.</p>
+      </div>
+      <div id="survey-list" class="grid two"></div>
+      <div class="section-head hidden" id="closed-title"><h2>Già conclusi</h2></div>
+      <div id="closed-list" class="grid two"></div>
+    </section>
+
+    <section id="panel-feedback" class="hidden" role="tabpanel">
+      <div class="grid form-split">
+        <form id="feedback-form" class="card stack" novalidate>
+          <h2>Cosa non va?</h2>
+          <fieldset class="chips" id="category">
+            <legend>Di cosa si tratta</legend>
+          </fieldset>
+          <label>In una riga
+            <input type="text" name="title" required minlength="3" maxlength="120" placeholder="es. Il portale esami è lentissimo">
+          </label>
+          <label>Raccontaci meglio <span class="field-hint">Almeno 10 caratteri</span>
+            <textarea name="description" required minlength="10" maxlength="2000"></textarea>
+          </label>
+          <label class="check"><input type="checkbox" name="anonymous"> Invia in forma anonima: lo staff non vedrà né nome né email</label>
+          <p class="error" id="feedback-error" role="alert"></p>
+          <div class="row"><button class="primary" type="submit">Invia la segnalazione</button></div>
+        </form>
+
+        <div class="stack">
+          <div class="section-head"><h2>Le tue segnalazioni</h2></div>
+          <div id="my-feedback" class="stack"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+  <script src="/common.js"></script>
+  <script src="/student.js"></script>
+</body>
+</html>

@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dashboard staff · OnionRings x UNIMI</title>
+  <meta name="theme-color" content="#fdfaf3" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#2a1a10" media="(prefers-color-scheme: dark)">
+  <meta name="robots" content="noindex">
+  <meta name="description" content="%DESCRIPTION%">
+  <link rel="canonical" href="%URL%">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="OnionRings x UNIMI">
+  <meta property="og:locale" content="it_IT">
+  <meta property="og:title" content="%TITLE%">
+  <meta property="og:description" content="%DESCRIPTION%">
+  <meta property="og:url" content="%URL%">
+  <meta property="og:image" content="%IMAGE%">
+  <meta property="og:image:secure_url" content="%IMAGE%">
+  <meta property="og:image:type" content="image/png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="%IMAGE_ALT%">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="%TITLE%">
+  <meta name="twitter:description" content="%DESCRIPTION%">
+  <meta name="twitter:image" content="%IMAGE%">
+  <link rel="icon" href="/favicon.ico" sizes="32x32">
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="manifest" href="/site.webmanifest">
+  <link rel="preload" href="/fonts/bricolage-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/app.css">
+</head>
+<body>
+  <a class="skip" href="#main">Vai al contenuto</a>
+  <header class="topbar">
+    <div class="topbar__inner">
+      <a class="wordmark" href="/admin">
+        <img src="/brand/favicon.svg" alt="" width="34" height="34">
+        <span class="wordmark__name">onionrings</span>
+        <span class="wordmark__tag">Dashboard staff</span>
+      </a>
+      <div class="spacer"></div>
+      <div class="who">
+        <span class="avatar" id="avatar" aria-hidden="true"></span>
+        <span id="user-name"></span>
+      </div>
+      <button type="button" id="logout">Esci</button>
+    </div>
+  </header>
+
+  <main class="container" id="main">
+    <section class="hero" data-enter>
+      <div>
+        <h1 class="hero__title">La voce degli studenti.</h1>
+        <p class="hero__lead">Segnalazioni da leggere, risposte da dare, sondaggi da lanciare.</p>
+      </div>
+    </section>
+
+    <div class="band" id="stats" aria-label="Riepilogo"></div>
+
+    <nav class="tabs" role="tablist" aria-label="Sezioni">
+      <button class="tab" role="tab" data-tab="feedback">Segnalazioni <span class="count hidden" id="new-count"></span></button>
+      <button class="tab" role="tab" data-tab="surveys">Sondaggi</button>
+      <button class="tab" role="tab" data-tab="forms">Moduli</button>
+    </nav>
+
+    <section id="panel-feedback" class="stack" role="tabpanel">
+      <div class="row">
+        <label>Stato
+          <select id="filter-status"><option value="">Tutti</option></select>
+        </label>
+        <label>Categoria
+          <select id="filter-category"><option value="">Tutte</option></select>
+        </label>
+      </div>
+      <div id="feedback-list" class="grid two"></div>
+    </section>
+
+    <section id="panel-surveys" class="hidden" role="tabpanel">
+      <div class="grid form-split">
+        <form id="survey-form" class="card stack" novalidate>
+          <h2>Nuovo sondaggio</h2>
+          <label>La domanda
+            <input type="text" name="title" required minlength="3" maxlength="200" placeholder="es. Ti piace la nuova feature del lunedì?">
+          </label>
+          <label>Due righe di contesto <span class="field-hint">Facoltative</span>
+            <textarea name="description" maxlength="1000"></textarea>
+          </label>
+          <label>Risposte <span class="field-hint">Una per riga, da 2 a 10. Vuoto: Sì e No</span>
+            <textarea name="options" placeholder="Sì&#10;No"></textarea>
+          </label>
+          <p class="error" id="survey-error" role="alert"></p>
+          <div class="row"><button class="primary" type="submit">Pubblica il sondaggio</button></div>
+        </form>
+
+        <div class="stack">
+          <div class="section-head"><h2>Pubblicati</h2></div>
+          <div id="admin-surveys" class="stack"></div>
+        </div>
+      </div>
+    </section>
+    <section id="panel-forms" class="hidden stack" role="tabpanel">
+      <div class="section-head">
+        <h2>Moduli</h2>
+        <p class="muted small">Moduli a più domande. Manda il link agli studenti: per rispondere serve la mail universitaria.</p>
+      </div>
+      <div id="forms-list" class="stack"></div>
+
+      <details class="card" id="form-new">
+        <summary>Nuovo modulo da JSON SurveyJS</summary>
+        <form id="form-create" class="stack" novalidate>
+          <label>Indirizzo <span class="field-hint">Facoltativo, diventa /s/indirizzo</span>
+            <input type="text" name="slug" maxlength="60" placeholder="es. mensa-2027">
+          </label>
+          <label>Modello JSON <span class="field-hint">Formato SurveyJS. Tipi ammessi: text, comment, radiogroup, dropdown, checkbox, rating, boolean</span>
+            <textarea name="model" class="code" spellcheck="false" placeholder='{ "title": "Titolo", "elements": [ { "type": "radiogroup", "name": "domanda", "title": "Ti piace?", "choices": ["Sì", "No"] } ] }'></textarea>
+          </label>
+          <p class="error" id="form-create-error" role="alert"></p>
+          <div class="row"><button class="primary" type="submit">Pubblica il modulo</button></div>
+        </form>
+      </details>
+    </section>
+  </main>
+  <script src="/common.js"></script>
+  <script src="/admin.js"></script>
+</body>
+</html>

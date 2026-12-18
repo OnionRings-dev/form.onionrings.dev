@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>%TITLE%</title>
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#fdfaf3" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#2a1a10" media="(prefers-color-scheme: dark)">
+  <meta name="description" content="%DESCRIPTION%">
+  <link rel="canonical" href="%URL%">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="OnionRings x UNIMI">
+  <meta property="og:locale" content="it_IT">
+  <meta property="og:title" content="%TITLE%">
+  <meta property="og:description" content="%DESCRIPTION%">
+  <meta property="og:url" content="%URL%">
+  <meta property="og:image" content="%IMAGE%">
+  <meta property="og:image:secure_url" content="%IMAGE%">
+  <meta property="og:image:type" content="image/png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="%IMAGE_ALT%">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="%TITLE%">
+  <meta name="twitter:description" content="%DESCRIPTION%">
+  <meta name="twitter:image" content="%IMAGE%">
+  <link rel="icon" href="/favicon.ico" sizes="32x32">
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="manifest" href="/site.webmanifest">
+  <link rel="preload" href="/fonts/bricolage-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/vendor/surveyjs-3.4.0/survey-core.min.css">
+  <link rel="stylesheet" href="/vendor/surveyjs-3.4.0/shadcn-default.min.css">
+  <link rel="stylesheet" href="/app.css">
+  <link rel="stylesheet" href="/form.css">
+</head>
+<body class="form-page">
+  <a class="skip" href="#main">Vai al contenuto</a>
+  <header class="topbar">
+    <div class="topbar__inner">
+      <span class="wordmark">
+        <img src="/brand/favicon.svg" alt="" width="34" height="34">
+        <span class="wordmark__name">onionrings</span>
+        <span class="wordmark__tag">× UNIMI</span>
+      </span>
+      <div class="spacer"></div>
+      <div class="who hidden" id="who">
+        <span class="avatar" id="avatar" aria-hidden="true"></span>
+        <span id="user-name"></span>
+      </div>
+    </div>
+  </header>
+
+  <main class="container form-main" id="main">
+    <section class="hero form-hero" data-enter>
+      <div>
+        <p class="eyebrow" id="form-kicker">Modulo</p>
+        <h1 class="hero__title form-hero__title" id="form-title">%FORM_TITLE%</h1>
+        <p class="hero__lead" id="form-desc">%FORM_DESC%</p>
+      </div>
+      <img class="hero__mascot mascot-bob" src="/brand/mascotte-bg.svg" alt="" width="210" height="210">
+    </section>
+
+    <div id="stage" aria-live="polite"></div>
+  </main>
+
+  <script src="/vendor/surveyjs-3.4.0/survey.core.min.js"></script>
+  <script src="/vendor/surveyjs-3.4.0/survey.i18n.it.min.js"></script>
+  <script src="/vendor/surveyjs-3.4.0/survey-js-ui.min.js"></script>
+  <script src="/common.js"></script>
+  <script src="/form.js"></script>
+</body>
+</html>
