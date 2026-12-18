@@ -1,9 +1,9 @@
-# Dokploy: servizio "Docker Compose", Compose path infra/compose.yaml.
+# Dokploy: servizio "Docker Compose", Compose path ./docker-compose.yml (predefinito).
 # Il dominio pubblico (HTTPS) lo gestisce Traefik di Dokploy: nessuna porta pubblicata qui.
 services:
   form:
     build:
-      context: ..
+      context: .
       dockerfile: infra/Dockerfile
     restart: unless-stopped
     environment:
@@ -14,9 +14,12 @@ services:
       TRUST_PROXY: "1"
       ALLOWED_EMAIL_DOMAINS: ${ALLOWED_EMAIL_DOMAINS:-studenti.unimi.it}
       ONIONRINGS_ISSUER: ${ONIONRINGS_ISSUER:-https://auth.onionrings.dev/api/auth}
-      ONIONRINGS_CLIENT_ID: ${ONIONRINGS_CLIENT_ID:?Set ONIONRINGS_CLIENT_ID}
-      ONIONRINGS_CLIENT_SECRET: ${ONIONRINGS_CLIENT_SECRET:?Set ONIONRINGS_CLIENT_SECRET}
-      STAFF_EMAILS: ${STAFF_EMAILS:?Set STAFF_EMAILS}
+      ONIONRINGS_CLIENT_ID: ${ONIONRINGS_CLIENT_ID:-}
+      ONIONRINGS_CLIENT_SECRET: ${ONIONRINGS_CLIENT_SECRET:-}
+      STAFF_EMAILS: ${STAFF_EMAILS:-}
+      # Solo finché OnionRings non è configurato: password dello staff (altrimenti generata e scritta nei log).
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@unimi.it}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
       ANON_SECRET: ${ANON_SECRET:-}
     expose:
       - "3000"

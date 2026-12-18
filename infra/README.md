@@ -6,10 +6,12 @@ nel volume `form_data`. HTTPS e dominio li gestisce Traefik di Dokploy.
 ## Configurazione
 
 1. In Dokploy crea un servizio **Docker Compose** collegato a questo repository
-   (`OnionRings-dev/form.onionrings.dev`, ramo `main`) e imposta il Compose path
-   a `infra/compose.yaml`. Il contesto di build è la radice del repository.
+   (`OnionRings-dev/form.onionrings.dev`, ramo `main`). Il Compose path è quello
+   predefinito, `./docker-compose.yml` nella radice del repository.
 2. Nel pannello **Environment** inserisci le variabili di [`.env.example`](.env.example):
-   `ONIONRINGS_CLIENT_ID`, `ONIONRINGS_CLIENT_SECRET` e `STAFF_EMAILS` sono obbligatorie.
+   `ONIONRINGS_CLIENT_ID`, `ONIONRINGS_CLIENT_SECRET` e `STAFF_EMAILS` attivano l'accesso staff
+   con OnionRings. Finché mancano, lo staff entra con `ADMIN_EMAIL` e `ADMIN_PASSWORD`
+   (se la password manca viene generata e scritta una volta nei log del container).
 3. Punta il DNS di `form.onionrings.dev` al server Dokploy.
 4. In **Domains** aggiungi:
    - Host: `form.onionrings.dev`
