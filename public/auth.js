@@ -20,6 +20,9 @@ let staffLogin = 'password';
 api('GET', '/api/meta').then((meta) => {
   staffLogin = meta.staffLogin;
   if (staffLogin !== 'onionrings') return;
+  // Lo staff entra dalla pagina di auth.onionrings.dev: il link porta direttamente lì.
+  const staffLink = document.getElementById('to-staff');
+  staffLink.replaceWith(el('a', { class: 'link-inline', href: '/auth/login', id: 'to-staff' }, 'Accedi con OnionRings'));
   document.getElementById('staff-onion').classList.remove('hidden');
   document.getElementById('staff-password').classList.add('hidden');
   for (const input of document.querySelectorAll('#staff-password input')) input.disabled = true;
@@ -33,6 +36,8 @@ const STAFF_MESSAGES = {
   scaduto: 'Il tentativo di accesso è scaduto. Riprova.',
   errore: 'Non è stato possibile completare l\'accesso con OnionRings. Riprova.',
   uscito: 'Sei uscito anche da OnionRings su questo browser.',
+  non_disponibile: 'OnionRings non risponde in questo momento. Riprova tra poco.',
+  troppi: 'Troppi tentativi di accesso. Riprova tra qualche minuto.',
   logout_locale: 'Sei uscito da qui, ma OnionRings non ha risposto: la sessione OnionRings potrebbe essere ancora aperta.',
 };
 const staffParam = new URLSearchParams(location.search).get('staff');
@@ -53,8 +58,7 @@ function bind(form, url, errorId) {
     btn.disabled = true;
     try {
       if (form === loginForm && staffLogin === 'onionrings') {
-        const { url: destination } = await api('POST', '/api/auth/onionrings', {});
-        location.assign(destination);
+        location.assign('/auth/login');
         return;
       }
       const { user } = await api('POST', url, Object.fromEntries(new FormData(form)));

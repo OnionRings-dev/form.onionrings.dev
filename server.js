@@ -409,8 +409,8 @@ function takeTx(req, kind) {
   return tx && tx.kind === kind && tx.expiresAt > Date.now() ? tx : null;
 }
 
-route('POST', '/api/auth/onionrings', async (req, res) => {
-  await readJson(req);
+// Avvio del login OnionRings: crea la transazione (PKCE, state, nonce) legata al browser.
+async function beginOnionLogin(req) {
   if (!onionAuth.enabled || !PUBLIC_URL) throw new HttpError(503, "L'accesso con OnionRings non è ancora configurato.");
   const ip = clientIp(req);
   assertUnderLimit(`oidc:${ip}`, 60);
@@ -425,8 +425,26 @@ route('POST', '/api/auth/onionrings', async (req, res) => {
   }
   const txId = crypto.randomBytes(24).toString('hex');
   oidcTx.set(txId, { kind: 'login', ...started.tx });
-  send(res, 200, { url: started.url }, { 'Set-Cookie': txCookie(txId, 600) });
+  return { url: started.url, cookie: txCookie(txId, 600) };
+}
+
+route('POST', '/api/auth/onionrings', async (req, res) => {
+  await readJson(req);
+  const { url, cookie } = await beginOnionLogin(req);
+  send(res, 200, { url }, { 'Set-Cookie': cookie });
 });
+
+// Navigazione diretta: /auth/login porta alla pagina di accesso di auth.onionrings.dev.
+// Lo state legato al cookie della transazione impedisce di completare login avviati da altri.
+async function handleAuthLogin(req, res) {
+  try {
+    const { url, cookie } = await beginOnionLogin(req);
+    redirect(res, url, [cookie]);
+  } catch (err) {
+    if (!(err instanceof HttpError)) throw err;
+    redirect(res, err.status === 429 ? '/?staff=troppi' : '/?staff=non_disponibile');
+  }
+}
 
 const redirect = (res, location, cookies = []) => {
   res.writeHead(302, { Location: location, 'Cache-Control': 'no-store', ...(cookies.length ? { 'Set-Cookie': cookies } : {}) });
@@ -857,6 +875,11 @@ function formPageMeta(f) {
 }
 
 async function serveStatic(req, res, pathname) {
+  // Con OnionRings attivo, chi apre /admin senza una sessione staff valida va dritto al login OnionRings.
+  if (pathname === '/admin' && onionAuth.enabled) {
+    const user = await currentUser(req).catch(() => null);
+    if (!user || user.role !== 'admin') return redirect(res, '/auth/login');
+  }
   if (PAGES[pathname]) return servePage(req, res, pathname, PAGES[pathname]);
   const formMatch = pathname.match(/^\/s\/([a-z0-9-]{1,60})\/?$/);
   if (formMatch) {
@@ -906,6 +929,7 @@ const server = http.createServer(async (req, res) => {
     if (!pathname.startsWith('/api/')) {
       if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, { error: 'Metodo non consentito.' });
       const search = new URL(req.url, 'http://x').search;
+      if (pathname === '/auth/login') return await handleAuthLogin(req, res);
       if (pathname === '/auth/callback') return await handleAuthCallback(req, res, search);
       if (pathname === '/auth/logged-out') return handleLoggedOut(req, res, search);
       return await serveStatic(req, res, pathname);

@@ -171,3 +171,10 @@ test('accesso staff OnionRings non configurato: resta il login con password', as
   assert.equal(out.status, 302);
   assert.equal(out.headers.get('location'), '/');
 });
+
+test('login diretto non configurato: torna alla home con un messaggio', async () => {
+  const res = await fetch(`${base}/auth/login`, { redirect: 'manual' });
+  assert.equal(res.status, 302);
+  assert.equal(res.headers.get('location'), '/?staff=non_disponibile');
+  assert.equal((await fetch(`${base}/admin`, { redirect: 'manual' })).status, 200);
+});
